@@ -2151,6 +2151,12 @@ const apiV1Routes = require('./routes/api-v1');
 app.use('/api/v1', apiV1Routes);
 
 // ============================================
+// 28. ROUTES TEMPMAIL
+// ============================================
+const tempmailRoutes = require('./routes/tempmail');
+app.use('/api/tempmail', tempmailRoutes);
+
+// ============================================
 // 28. CONFIG PUBLIQUE
 // ============================================
 app.get('/api/config', (req, res) => {
