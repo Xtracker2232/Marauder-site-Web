@@ -1262,7 +1262,9 @@ function switchPage(page) {
     if (page === 'fiches') loadFiches();
     if (page === 'tickets') loadTickets();
     if (page === 'profile') loadProfile();
-    if (page === 'tempmail') { tmLoadDomains(); tmLoadAccounts(); }
+    if (page === 'tempmail') { 
+    setTimeout(() => { tmLoadDomains(); tmLoadAccounts(); }, 50); 
+}
     if (page === 'graphe' && typeof window.initGraphe === 'function') {
         setTimeout(window.initGraphe, 100);
     }
