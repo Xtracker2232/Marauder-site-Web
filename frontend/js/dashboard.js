@@ -1737,3 +1737,68 @@ window.tmDeleteAccount = tmDeleteAccount;
 window.tmOpenInbox = tmOpenInbox;
 window.tmRefreshInbox = tmRefreshInbox;
 window.tmOpenMessage = tmOpenMessage;
+
+// ============================================
+// CORRECTION : tmLoadAccounts (version propre)
+// ============================================
+async function tmLoadAccounts() {
+    const list = document.getElementById('tm-accountsList');
+    if (!list) return;
+    
+    try {
+        const r = await fetch(API_URL + '/api/tempmail/list');
+        if (!r.ok) throw new Error('Erreur serveur');
+        
+        const data = await r.json();
+        
+        if (!data.accounts || data.accounts.length === 0) {
+            list.innerHTML = '<div class="empty-state">Aucune adresse sauvegardée. Générez-en une !</div>';
+            return;
+        }
+        
+        list.innerHTML = data.accounts.map(acc => `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--stroke-1);">
+                <div>
+                    <div style="font-weight: 600; color: #fff; font-size: 15px;">${acc.address}</div>
+                    <div style="font-size: 12px; color: var(--text-3);">Créé le ${new Date(acc.createdAt).toLocaleString('fr-FR')}</div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn-secondary" onclick="tmOpenInbox('${acc.id}', '${acc.address}')" style="padding: 8px 16px; font-size: 12px;">Voir Inbox</button>
+                    <button class="btn-secondary" onclick="tmDeleteAccount('${acc.id}')" style="padding: 8px 16px; font-size: 12px; color: var(--danger); border-color: rgba(239,68,68,0.3);">Supprimer</button>
+                </div>
+            </div>
+        `).join('');
+    } catch (e) {
+        console.error('Erreur tmLoadAccounts:', e);
+        list.innerHTML = '<div class="empty-state" style="color: var(--danger);">Erreur de chargement. Réessayez.</div>';
+    }
+}
+// ============================================
+// CORRECTION : tmGenerateAddress (sans domaine)
+// ============================================
+async function tmGenerateAddress() {
+    const local = document.getElementById('tm-customLocal').value.trim();
+    const btn = document.getElementById('tm-generateBtn');
+    btn.disabled = true;
+    btn.textContent = 'Génération...';
+    
+    try {
+        const body = { local }; // Le backend choisira le domaine tout seul
+        const r = await fetch(API_URL + '/api/tempmail/create', {
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' }, 
+            body: JSON.stringify(body)
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Erreur');
+        
+        showToast('Adresse créée avec succès !', 'success');
+        document.getElementById('tm-customLocal').value = '';
+        tmLoadAccounts();
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Générer';
+    }
+}

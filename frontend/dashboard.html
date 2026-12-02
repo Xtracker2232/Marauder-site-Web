@@ -1084,6 +1084,9 @@
             }
         }
     </style>>
+    <style>
+    #tm-domainSelect { display: none !important; }
+</style>
 </head>
 <body>
     <!-- ⬇️⬇️⬇️ LE HTML RESTE EXACTEMENT IDENTIQUE À TON FICHIER ORIGINAL ⬇️⬇️⬇️ -->
@@ -2081,11 +2084,7 @@ Fais la recherche et affiche les résultats.
             <h3>Générer une nouvelle adresse</h3>
         </div>
         <div class="section-body open" style="display: block;">
-            <div class="form-grid" style="grid-template-columns: 1fr 2fr auto; align-items: end;">
-                <div class="form-group">
-                    <label>Domaine</label>
-                    <select id="tm-domainSelect"><option>Chargement...</option></select>
-                </div>
+            <div class="form-grid" style="grid-template-columns: 2fr auto; align-items: end;">
                 <div class="form-group">
                     <label>Adresse (vide = aléatoire)</label>
                     <input id="tm-customLocal" type="text" placeholder="ex: marauder42">
