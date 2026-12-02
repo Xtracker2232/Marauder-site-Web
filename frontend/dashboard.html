@@ -2068,6 +2068,56 @@ Fais la recherche et affiche les résultats.
                 </div>
             </div>
         </section>
+        
+        <!-- PAGE EMAIL TEMPORAIRE -->
+<div class="page" id="page-tempmail">
+    <div class="page-header">
+        <h2>Email Temporaire</h2>
+        <div class="user-info">Générateur & Stockage</div>
+    </div>
+
+    <div class="section" style="margin-bottom: 24px;">
+        <div class="section-header" style="cursor: default;">
+            <h3>Générer une nouvelle adresse</h3>
+        </div>
+        <div class="section-body open" style="display: block;">
+            <div class="form-grid" style="grid-template-columns: 1fr 2fr auto; align-items: end;">
+                <div class="form-group">
+                    <label>Domaine</label>
+                    <select id="tm-domainSelect"><option>Chargement...</option></select>
+                </div>
+                <div class="form-group">
+                    <label>Adresse (vide = aléatoire)</label>
+                    <input id="tm-customLocal" type="text" placeholder="ex: marauder42">
+                </div>
+                <button class="btn-primary" id="tm-generateBtn" style="margin-bottom: 2px;">Générer</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-header" style="cursor: default;">
+            <h3>Mes adresses sauvegardées</h3>
+        </div>
+        <div class="section-body open" style="display: block; padding: 0;">
+            <div id="tm-accountsList" style="display: flex; flex-direction: column;">
+                <div class="empty-state">Chargement...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section" id="tm-inboxSection" style="display: none; margin-top: 24px;">
+        <div class="section-header" style="cursor: default;">
+            <h3>Boîte de réception : <span id="tm-activeAddress" style="color: var(--red-light);"></span></h3>
+            <button class="small-btn" onclick="tmRefreshInbox()" style="margin-left: auto;">Actualiser</button>
+        </div>
+        <div class="section-body open" style="display: block; padding: 0;">
+            <div id="tm-messagesList" style="display: flex; flex-direction: column;">
+                <!-- Les messages apparaîtront ici -->
+            </div>
+        </div>
+    </div>
+</div>
 
     </main>
 
