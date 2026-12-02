@@ -4,7 +4,6 @@ const path = require('path');
 const router = express.Router();
 const fetch = global.fetch || require('node-fetch');
 
-const GUERRILLA_API = 'http://api.guerrillamail.com/ajax.php';
 const DB_FILE = path.join(__dirname, '..', 'tempmail_db.json');
 
 function loadDB() {
@@ -19,29 +18,16 @@ function saveDB(data) {
     catch (e) { console.error('Erreur sauvegarde:', e); }
 }
 
-// Fonction utilitaire pour appeler l'API Guerrilla Mail
-async function guerrillaCall(params, cookie = null) {
-    const query = new URLSearchParams({ ...params, ip: '127.0.0.1', agent: 'Mozilla/5.0' }).toString();
-    const headers = {};
-    if (cookie) headers['Cookie'] = cookie;
-    
-    const res = await fetch(`${GUERRILLA_API}?${query}`, { headers });
-    const data = await res.json();
-    
-    // Récupérer le nouveau cookie depuis les headers
-    const setCookie = res.headers.get('set-cookie');
-    let newCookie = cookie;
-    if (setCookie) {
-        const match = setCookie.match(/PHPSESSID=([^;]+)/);
-        if (match) newCookie = `PHPSESSID=${match[1]}`;
-    }
-    
-    return { data, cookie: newCookie };
+function rnd(n = 8) {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let s = '';
+    for (let i = 0; i < n; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
 }
 
-// GET /api/tempmail/domains (simulé car Guerrilla n'en a qu'un)
+// GET /api/tempmail/domains
 router.get('/domains', (req, res) => {
-    res.json({ domains: ['guerrillamail.com'] });
+    res.json({ domains: ['1secmail.com', '1secmail.org', '1secmail.net'] });
 });
 
 // GET /api/tempmail/list
@@ -55,28 +41,15 @@ router.get('/list', (req, res) => {
 router.post('/create', async (req, res) => {
     const { local } = req.body || {};
     try {
-        // 1. Initialiser une session Guerrilla
-        const { data, cookie } = await guerrillaCall({ f: 'get_email_address' });
-        let address = data.email_addr;
-        let finalCookie = cookie;
+        const username = local || rnd(10);
+        const domain = '1secmail.com';
+        const address = `${username}@${domain}`;
 
-        // 2. Si un nom personnalisé est demandé, on le change
-        if (local) {
-            const { data: setData, cookie: setCookie } = await guerrillaCall({ 
-                f: 'set_email_user', 
-                email_user: local 
-            }, finalCookie);
-            address = setData.email_addr;
-            finalCookie = setCookie;
-        }
-
-        // 3. Sauvegarder dans notre DB
         const db = loadDB();
         const newId = Date.now().toString();
         db.accounts.push({
             id: newId,
             address,
-            cookie: finalCookie, // On garde le cookie pour maintenir la session
             createdAt: new Date().toISOString()
         });
         saveDB(db);
@@ -84,7 +57,7 @@ router.post('/create', async (req, res) => {
         res.json({ id: newId, address });
     } catch (e) {
         console.error(e);
-        res.status(500).json({ error: 'Erreur création Guerrilla' });
+        res.status(500).json({ error: 'Erreur création' });
     }
 });
 
@@ -96,23 +69,20 @@ router.get('/messages', async (req, res) => {
     if (!account) return res.status(404).json({ error: 'Compte introuvable' });
 
     try {
-        const { data, cookie } = await guerrillaCall({ f: 'check_email', seq: 0 }, account.cookie);
-        
-        // Mettre à jour le cookie si besoin
-        if (cookie && cookie !== account.cookie) {
-            account.cookie = cookie;
-            saveDB(db);
-        }
+        const [login, domain] = account.address.split('@');
+        const url = `https://www.1secmail.com/api/v1/?action=getMessages&login=${login}&domain=${domain}`;
+        const r = await fetch(url);
+        const messages = await r.json();
 
-        const messages = (data.list || []).map(m => ({
-            id: m.mail_id,
-            from: m.mail_from,
-            subject: m.mail_subject,
-            intro: m.mail_excerpt,
-            createdAt: new Date(m.mail_timestamp * 1000).toISOString()
+        const formatted = (messages || []).map(m => ({
+            id: m.id,
+            from: m.from,
+            subject: m.subject,
+            intro: m.subject,
+            createdAt: new Date(m.date).toISOString()
         }));
 
-        res.json({ messages });
+        res.json({ messages: formatted });
     } catch (e) {
         console.error(e);
         res.status(500).json({ error: 'Erreur messages' });
@@ -128,14 +98,17 @@ router.get('/messages/:msgId', async (req, res) => {
     if (!account) return res.status(404).json({ error: 'Compte introuvable' });
 
     try {
-        const { data } = await guerrillaCall({ f: 'fetch_email', email_id: msgId }, account.cookie);
-        
+        const [login, domain] = account.address.split('@');
+        const url = `https://www.1secmail.com/api/v1/?action=readMessage&login=${login}&domain=${domain}&id=${msgId}`;
+        const r = await fetch(url);
+        const data = await r.json();
+
         res.json({
-            subject: data.mail_subject,
-            from: data.mail_from,
-            createdAt: new Date(data.mail_timestamp * 1000).toISOString(),
-            text: data.mail_body,
-            html: data.mail_body // Guerrilla renvoie le body HTML directement
+            subject: data.subject,
+            from: data.from,
+            createdAt: new Date(data.date).toISOString(),
+            text: data.textBody || '',
+            html: data.htmlBody || ''
         });
     } catch (e) {
         console.error(e);
@@ -144,25 +117,19 @@ router.get('/messages/:msgId', async (req, res) => {
 });
 
 // POST /api/tempmail/delete
-router.post('/delete', async (req, res) => {
+router.post('/delete', (req, res) => {
     const { id } = req.body || {};
     const db = loadDB();
     const index = db.accounts.findIndex(a => a.id === id);
     if (index === -1) return res.status(404).json({ error: 'Compte introuvable' });
-
-    const account = db.accounts[index];
-    try {
-        await guerrillaCall({ f: 'forget_me', email_addr: account.address }, account.cookie);
-    } catch (e) { console.error('Erreur forget_me:', e); }
-
     db.accounts.splice(index, 1);
     saveDB(db);
     res.json({ ok: true });
 });
 
-// Route token factice pour ne pas casser ton frontend
+// Route token factice (pour ne pas casser ton frontend)
 router.post('/token', (req, res) => {
-    res.json({ token: 'dummy-token' });
+    res.json({ token: 'dummy' });
 });
 
 module.exports = router;
