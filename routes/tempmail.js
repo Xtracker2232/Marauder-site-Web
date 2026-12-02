@@ -4,127 +4,87 @@ const path = require('path');
 const router = express.Router();
 const fetch = global.fetch || require('node-fetch');
 
-const MAILTM = 'https://api.mail.tm';
-
-// On stocke dans le dossier racine du projet, pas dans routes/
+const GUERRILLA_API = 'http://api.guerrillamail.com/ajax.php';
 const DB_FILE = path.join(__dirname, '..', 'tempmail_db.json');
 
 function loadDB() {
     try {
         if (!fs.existsSync(DB_FILE)) return { accounts: [] };
         return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    } catch (e) {
-        return { accounts: [] };
-    }
+    } catch (e) { return { accounts: [] }; }
 }
 
 function saveDB(data) {
-    try {
-        fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2));
-    } catch (e) {
-        console.error('Erreur sauvegarde DB tempmail:', e);
-    }
+    try { fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2)); } 
+    catch (e) { console.error('Erreur sauvegarde:', e); }
 }
 
-function rnd(n = 10) {
-    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    let s = '';
-    for (let i = 0; i < n; i++) s += chars[Math.floor(Math.random() * chars.length)];
-    return s;
+// Fonction utilitaire pour appeler l'API Guerrilla Mail
+async function guerrillaCall(params, cookie = null) {
+    const query = new URLSearchParams({ ...params, ip: '127.0.0.1', agent: 'Mozilla/5.0' }).toString();
+    const headers = {};
+    if (cookie) headers['Cookie'] = cookie;
+    
+    const res = await fetch(`${GUERRILLA_API}?${query}`, { headers });
+    const data = await res.json();
+    
+    // Récupérer le nouveau cookie depuis les headers
+    const setCookie = res.headers.get('set-cookie');
+    let newCookie = cookie;
+    if (setCookie) {
+        const match = setCookie.match(/PHPSESSID=([^;]+)/);
+        if (match) newCookie = `PHPSESSID=${match[1]}`;
+    }
+    
+    return { data, cookie: newCookie };
 }
 
-// GET /api/tempmail/domains
-router.get('/domains', async (req, res) => {
-    try {
-        const r = await fetch(`${MAILTM}/domains`);
-        const data = await r.json();
-        const domains = (data['hydra:member'] || []).filter(d => d.isActive).map(d => d.domain);
-        res.json({ domains });
-    } catch (e) {
-        res.status(500).json({ error: 'Erreur domaines' });
-    }
+// GET /api/tempmail/domains (simulé car Guerrilla n'en a qu'un)
+router.get('/domains', (req, res) => {
+    res.json({ domains: ['guerrillamail.com'] });
 });
 
 // GET /api/tempmail/list
 router.get('/list', (req, res) => {
     const db = loadDB();
-    const safeAccounts = db.accounts.map(a => ({
-        id: a.id,
-        address: a.address,
-        createdAt: a.createdAt
-    }));
-    res.json({ accounts: safeAccounts });
+    const safe = db.accounts.map(a => ({ id: a.id, address: a.address, createdAt: a.createdAt }));
+    res.json({ accounts: safe });
 });
 
 // POST /api/tempmail/create
 router.post('/create', async (req, res) => {
-    const { domain, local, password } = req.body || {};
-    if (!domain) return res.status(400).json({ error: 'domain requis' });
-
-    const pwd = password || (rnd(12) + 'Aa1!');
-    const loc = local || rnd(10);
-    const address = `${loc}@${domain}`;
-
+    const { local } = req.body || {};
     try {
-        // 1. Créer sur Mail.tm
-        const createResp = await fetch(`${MAILTM}/accounts`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address, password: pwd })
-        });
-        if (!createResp.ok) {
-            const err = await createResp.json().catch(() => ({}));
-            return res.status(400).json({ error: err.detail || 'creation failed' });
+        // 1. Initialiser une session Guerrilla
+        const { data, cookie } = await guerrillaCall({ f: 'get_email_address' });
+        let address = data.email_addr;
+        let finalCookie = cookie;
+
+        // 2. Si un nom personnalisé est demandé, on le change
+        if (local) {
+            const { data: setData, cookie: setCookie } = await guerrillaCall({ 
+                f: 'set_email_user', 
+                email_user: local 
+            }, finalCookie);
+            address = setData.email_addr;
+            finalCookie = setCookie;
         }
 
-        // 2. Récupérer token
-        const tokResp = await fetch(`${MAILTM}/token`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address, password: pwd })
-        });
-        const tokData = await tokResp.json();
-
-        // 3. Sauvegarder dans notre DB JSON
+        // 3. Sauvegarder dans notre DB
         const db = loadDB();
         const newId = Date.now().toString();
         db.accounts.push({
             id: newId,
             address,
-            password: pwd,
-            token: tokData.token || null,
+            cookie: finalCookie, // On garde le cookie pour maintenir la session
             createdAt: new Date().toISOString()
         });
         saveDB(db);
 
-        res.json({ id: newId, address, token: tokData.token || null });
+        res.json({ id: newId, address });
     } catch (e) {
-        res.status(500).json({ error: 'Erreur création' });
-    }
-});
-
-// POST /api/tempmail/token
-router.post('/token', async (req, res) => {
-    const { id } = req.body || {};
-    const db = loadDB();
-    const account = db.accounts.find(a => a.id === id);
-    if (!account) return res.status(404).json({ error: 'Compte introuvable' });
-
-    try {
-        const r = await fetch(`${MAILTM}/token`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address: account.address, password: account.password })
-        });
-        if (!r.ok) return res.status(401).json({ error: 'auth failed' });
-        const data = await r.json();
-        
-        account.token = data.token;
-        saveDB(db);
-        
-        res.json({ token: data.token });
-    } catch (e) {
-        res.status(500).json({ error: 'Erreur token' });
+        console.error(e);
+        res.status(500).json({ error: 'Erreur création Guerrilla' });
     }
 });
 
@@ -136,20 +96,25 @@ router.get('/messages', async (req, res) => {
     if (!account) return res.status(404).json({ error: 'Compte introuvable' });
 
     try {
-        const r = await fetch(`${MAILTM}/messages`, {
-            headers: { Authorization: 'Bearer ' + account.token }
-        });
-        const data = await r.json();
-        const items = data['hydra:member'] || [];
-        const messages = items.map(m => ({
-            id: m.id,
-            from: m.from ? m.from.address : '',
-            subject: m.subject,
-            intro: m.intro,
-            createdAt: m.createdAt
+        const { data, cookie } = await guerrillaCall({ f: 'check_email', seq: 0 }, account.cookie);
+        
+        // Mettre à jour le cookie si besoin
+        if (cookie && cookie !== account.cookie) {
+            account.cookie = cookie;
+            saveDB(db);
+        }
+
+        const messages = (data.list || []).map(m => ({
+            id: m.mail_id,
+            from: m.mail_from,
+            subject: m.mail_subject,
+            intro: m.mail_excerpt,
+            createdAt: new Date(m.mail_timestamp * 1000).toISOString()
         }));
+
         res.json({ messages });
     } catch (e) {
+        console.error(e);
         res.status(500).json({ error: 'Erreur messages' });
     }
 });
@@ -163,22 +128,17 @@ router.get('/messages/:msgId', async (req, res) => {
     if (!account) return res.status(404).json({ error: 'Compte introuvable' });
 
     try {
-        const r = await fetch(`${MAILTM}/messages/${msgId}`, {
-            headers: { Authorization: 'Bearer ' + account.token }
-        });
-        if (!r.ok) return res.status(404).json({ error: 'not found' });
-        const data = await r.json();
-        let html = '';
-        if (Array.isArray(data.html)) html = data.html.join('');
-        else if (typeof data.html === 'string') html = data.html;
+        const { data } = await guerrillaCall({ f: 'fetch_email', email_id: msgId }, account.cookie);
+        
         res.json({
-            subject: data.subject,
-            from: data.from ? data.from.address : '',
-            createdAt: data.createdAt,
-            text: data.text,
-            html
+            subject: data.mail_subject,
+            from: data.mail_from,
+            createdAt: new Date(data.mail_timestamp * 1000).toISOString(),
+            text: data.mail_body,
+            html: data.mail_body // Guerrilla renvoie le body HTML directement
         });
     } catch (e) {
+        console.error(e);
         res.status(500).json({ error: 'Erreur message' });
     }
 });
@@ -191,27 +151,18 @@ router.post('/delete', async (req, res) => {
     if (index === -1) return res.status(404).json({ error: 'Compte introuvable' });
 
     const account = db.accounts[index];
-    
     try {
-        const auth = 'Bearer ' + account.token;
-        const meResp = await fetch(`${MAILTM}/me`, { headers: { Authorization: auth } });
-        if (meResp.ok) {
-            const me = await meResp.json();
-            if (me.id) {
-                await fetch(`${MAILTM}/accounts/${me.id}`, {
-                    method: 'DELETE',
-                    headers: { Authorization: auth }
-                });
-            }
-        }
-    } catch (e) {
-        console.log('Erreur suppression distante:', e);
-    }
+        await guerrillaCall({ f: 'forget_me', email_addr: account.address }, account.cookie);
+    } catch (e) { console.error('Erreur forget_me:', e); }
 
     db.accounts.splice(index, 1);
     saveDB(db);
-
     res.json({ ok: true });
+});
+
+// Route token factice pour ne pas casser ton frontend
+router.post('/token', (req, res) => {
+    res.json({ token: 'dummy-token' });
 });
 
 module.exports = router;
