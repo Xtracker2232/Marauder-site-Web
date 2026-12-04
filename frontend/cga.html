@@ -4,52 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Marauder - CGU | Plateforme CSINT</title>
-    <link rel="icon" type="image/png" href="hydra.png">
-    <link rel="shortcut icon" type="image/png" href="hydra.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" sizes="32x32" href="https://cdn.discordapp.com/attachments/1477415267452719208/1543881553220997240/favicon-32x32.png">
+    <link rel="shortcut icon" type="image/png" href="https://cdn.discordapp.com/attachments/1477415267452719208/1543881553220997240/favicon-32x32.png">
+    
+    <!-- On garde ton fichier style.css global -->
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- On force le style spécifique à cette page -->
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        :root {
-            --bg-deep: #050202;
-            --text-1: #ffffff;
-            --text-2: #a8a8a8;
-            --text-3: #6a6a6a;
-            --text-4: #3a3a3a;
-            --red: #dc2626;
-            --red-dark: #7f1d1d;
-            --red-light: #f87171;
-            --stroke-1: rgba(220,38,38,0.12);
-            --stroke-2: rgba(220,38,38,0.25);
-        }
-
+        /* On écrase les couleurs pour garder le thème sombre de Marauder */
         body {
-            background: var(--bg-deep);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
-            color: #fff;
-            min-height: 100vh;
-            position: relative;
-            -webkit-font-smoothing: antialiased;
-            overflow-x: hidden;
-        }
-
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background:
+            background-color: #050202 !important;
+            color: #ffffff;
+            background-image: 
                 radial-gradient(ellipse 70% 50% at 50% 0%, rgba(220,38,38,0.14), transparent 60%),
-                radial-gradient(ellipse 60% 40% at 50% 100%, rgba(127,29,29,0.1), transparent 60%),
-                radial-gradient(ellipse 40% 30% at 15% 50%, rgba(220,38,38,0.05), transparent 70%),
-                radial-gradient(ellipse 40% 30% at 85% 50%, rgba(127,29,29,0.05), transparent 70%);
-            z-index: -2;
-            pointer-events: none;
+                radial-gradient(ellipse 60% 40% at 50% 100%, rgba(127,29,29,0.1), transparent 60%) !important;
         }
-
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(220,38,38,0.25); border-radius: 100px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(220,38,38,0.5); }
 
         .cgu-page {
             min-height: 100vh;
@@ -57,23 +27,26 @@
             position: relative;
             z-index: 1;
         }
+
         .cgu-container {
             max-width: 900px;
             margin: 0 auto;
             background: linear-gradient(135deg, rgba(30,10,10,0.55), rgba(10,3,3,0.8));
-            border: 1px solid var(--stroke-1);
+            border: 1px solid rgba(220,38,38,0.12);
             border-radius: 24px;
             padding: 50px 60px;
             box-shadow: 0 24px 80px rgba(0,0,0,0.5), 0 0 60px rgba(220,38,38,0.08);
             position: relative;
             overflow: hidden;
         }
+
         .cgu-container::before {
             content: '';
             position: absolute;
             top: 0; left: 0; right: 0; height: 1px;
             background: linear-gradient(90deg, transparent, rgba(220,38,38,0.6), transparent);
         }
+
         .cgu-container h1 {
             font-size: 32px;
             font-weight: 800;
@@ -85,23 +58,27 @@
             -webkit-text-fill-color: transparent;
             background-clip: text;
         }
+
         .cgu-subtitle {
             text-align: center;
-            color: var(--text-3);
+            color: #6a6a6a;
             font-size: 13px;
             margin-bottom: 40px;
-            border-bottom: 1px solid var(--stroke-1);
+            border-bottom: 1px solid rgba(220,38,38,0.12);
             padding-bottom: 20px;
         }
+
         .cgu-subtitle span {
-            color: var(--red-light);
+            color: #f87171;
             font-weight: 600;
         }
+
         .cgu-section {
             margin-bottom: 28px;
         }
+
         .cgu-section .section-number {
-            color: var(--red-light);
+            color: #f87171;
             font-weight: 700;
             font-size: 13px;
             display: block;
@@ -109,70 +86,81 @@
             text-transform: uppercase;
             letter-spacing: 0.8px;
         }
+
         .cgu-section h2 {
             font-size: 17px;
             font-weight: 700;
             color: #fff;
             margin-bottom: 10px;
         }
+
         .cgu-section p {
             font-size: 14px;
-            color: var(--text-2);
+            color: #a8a8a8;
             line-height: 1.7;
             margin-bottom: 8px;
         }
+
         .cgu-section p strong {
             color: #fff;
             font-weight: 600;
         }
+
         .cgu-section p em {
-            color: var(--red-light);
+            color: #f87171;
             font-style: normal;
             font-weight: 500;
         }
+
         .cgu-section ul {
             margin: 8px 0 12px 20px;
-            color: var(--text-2);
+            color: #a8a8a8;
             font-size: 14px;
             line-height: 1.7;
         }
+
         .cgu-section ul li {
             margin-bottom: 4px;
         }
+
         .cgu-back {
             display: inline-flex;
             align-items: center;
             gap: 8px;
             padding: 12px 24px;
             background: rgba(220,38,38,0.08);
-            border: 1px solid var(--stroke-2);
+            border: 1px solid rgba(220,38,38,0.25);
             border-radius: 12px;
-            color: var(--red-light);
+            color: #f87171;
             text-decoration: none;
             font-size: 14px;
             font-weight: 600;
             transition: all 0.25s;
             margin-top: 20px;
         }
+
         .cgu-back:hover {
             background: rgba(220,38,38,0.15);
             color: #fff;
             transform: translateY(-2px);
         }
+
         .cgu-back svg {
             width: 18px;
             height: 18px;
         }
+
         .cgu-footer-text {
             text-align: center;
             font-size: 11.5px;
-            color: var(--text-4);
+            color: #3a3a3a;
             opacity: 0.6;
             margin-top: 30px;
-            border-top: 1px solid var(--stroke-1);
+            border-top: 1px solid rgba(220,38,38,0.12);
             padding-top: 20px;
             line-height: 1.6;
         }
+
         @media (max-width: 768px) {
             .cgu-page { padding: 80px 16px 40px; }
             .cgu-container { padding: 32px 24px; }
